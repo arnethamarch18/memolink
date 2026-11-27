@@ -1,0 +1,17 @@
+[project]
+name = "link-collector"
+version = "0.1.0"
+description = "Save URLs with keywords, find them back locally. Python + Flet MVP."
+requires-python = ">=3.10"
+
+[tool.flet.android]
+# Share intent prep: app appears in Android share sheet for plain text/URLs.
+# The SEND path itself still needs a native bridge; manifest ships now so the
+# app shows up in the share sheet and we can test receiving on device.
+[[tool.flet.android.activity.intent_filter]]
+actions = ["android.intent.action.SEND"]
+categories = ["android.intent.category.DEFAULT"]
+data = { mimeType = "text/plain" }
+
+[tool.flet.android.permission]
+INTERNET = true
