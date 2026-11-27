@@ -69,13 +69,13 @@ def main(page: ft.Page):
                 ft.Row([
                     ft.TextButton("Open", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda e, u=url: open_url(u)),
                     ft.PopupMenuButton(items=[
-                        ft.PopupMenuItem(text="Edit keyword", on_click=lambda e, i=link_id, k=keywords: edit_dialog(i, k)),
-                        ft.PopupMenuItem(text="Hapus", on_click=lambda e, i=link_id: remove_link(i)),
+                        ft.PopupMenuItem(content=ft.Text("Edit keyword"), on_click=lambda e, i=link_id, k=keywords: edit_dialog(i, k)),
+                        ft.PopupMenuItem(content=ft.Text("Hapus"), on_click=lambda e, i=link_id: remove_link(i)),
                     ])
                 ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
             ], spacing=7),
             padding=12, bgcolor="#FFFFFF", border_radius=18,
-            border=ft.border.all(1, "#E7EAE4"),
+            border=ft.Border.all(1, "#E7EAE4"),
             expand=True
         )
 
@@ -185,7 +185,7 @@ def main(page: ft.Page):
 
     def route_change(e):
         page.views.clear()
-        page.views.append(ft.View("/", [
+        page.views.append(ft.View(route="/", controls=[
             ft.Row([
                 ft.Column([
                     ft.Text("Link Collector", size=25, weight=ft.FontWeight.BOLD, color="#203B2B"),
@@ -209,21 +209,22 @@ def main(page: ft.Page):
             ]),
             collection
         ], scroll=ft.ScrollMode.AUTO, bgcolor="#F7F7F2"))
-        page.views.append(ft.View("/add", [
-            ft.Row([
-                ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: go_home()),
-                ft.Text("Simpan link", size=22, weight=ft.FontWeight.BOLD)
-            ]),
-            ft.Text("Tempel URL dan beri keyword supaya gampang ditemukan lagi.", color="#758078"),
-            url_input,
-            ft.Row([
-                ft.TextButton("Paste dari clipboard", icon=ft.Icons.CONTENT_PASTE, on_click=paste_from_clipboard),
-            ], alignment=ft.MainAxisAlignment.START),
-            keyword_input,
-            ft.Text("Contoh keyword: coffee shop, resep, tutorial python", size=11, color="#758078"),
-            ft.Button("Simpan link", icon=ft.Icons.BOOKMARK_ADD, on_click=save_new, bgcolor="#2F6B45", color="#FFFFFF"),
-            status
-        ], scroll=ft.ScrollMode.AUTO, bgcolor="#F7F7F2"))
+        if page.route == "/add":
+            page.views.append(ft.View(route="/add", controls=[
+                ft.Row([
+                    ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: go_home()),
+                    ft.Text("Simpan link", size=22, weight=ft.FontWeight.BOLD)
+                ]),
+                ft.Text("Tempel URL dan beri keyword supaya gampang ditemukan lagi.", color="#758078"),
+                url_input,
+                ft.Row([
+                    ft.TextButton("Paste dari clipboard", icon=ft.Icons.CONTENT_PASTE, on_click=paste_from_clipboard),
+                ], alignment=ft.MainAxisAlignment.START),
+                keyword_input,
+                ft.Text("Contoh keyword: coffee shop, resep, tutorial python", size=11, color="#758078"),
+                ft.Button("Simpan link", icon=ft.Icons.BOOKMARK_ADD, on_click=save_new, bgcolor="#2F6B45", color="#FFFFFF"),
+                status
+            ], scroll=ft.ScrollMode.AUTO, bgcolor="#F7F7F2"))
         render_collection()
         page.update()
 

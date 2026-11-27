@@ -2,54 +2,67 @@
 
 Prototype Android-first untuk menyimpan URL dengan keyword dan mencarinya kembali. Data tersimpan lokal di SQLite; tidak perlu API key atau backend.
 
-## Fitur saat ini
-- Tambah URL manual
-- Validasi URL dan keyword wajib
+## Fitur
+- Tambah URL manual (valid: http/https; tanpa scheme otomatis diberi `https://`)
+- Keyword wajib
 - Deteksi URL duplikat
-- Simpan lokal menggunakan SQLite
-- Ambil judul dan gambar Open Graph secara best-effort
-- Tetap menyimpan link jika metadata gagal
+- Simpan lokal menggunakan SQLite (di application data directory saat jalan sebagai app Flet; fallback folder project untuk script/test)
+- Ambil judul dan gambar Open Graph secara best-effort — metadata gagal tidak menggagalkan penyimpanan
+- Thumbnail dengan fallback bila gagal dimuat
 - Pencarian keyword case-insensitive dan partial match
-- Grid/List view
+- Grid/List view (SegmentedButton)
 - Edit keyword dan hapus link
-- Buka URL asli
+- Paste URL dari clipboard (mengekstrak URL pertama dari teks)
+- Buka URL via UrlLauncher
 
 ## Jalankan di komputer
-Disarankan Python 3.10+.
+Python 3.10+. Dikembangkan dan diuji dengan Python 3.14 + flet 1.1.4.
 
 ```bash
 python -m venv .venv
 # Windows:
 .venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
 
 pip install -r requirements.txt
 python main.py
 ```
 
-## Build APK Android
-Flet menyediakan tooling build Android. Pastikan Android SDK/JDK sesuai dokumentasi Flet yang digunakan.
+## Test
 
 ```bash
-pip install -r requirements.txt
+.venv\Scripts\python -m pytest tests/ -q
+```
+
+## Build APK Android
+
+```bash
 flet build apk
 ```
 
-Jika perintah build belum tersedia, install/upgrade Flet CLI:
-```bash
-pip install --upgrade flet
-```
+Prasyarat: JDK 17 + Android SDK (flet CLI akan menginstal otomatis bila belum ada).
+Kebutuhan wheel Android untuk paket binary: requests/bs4 murni Python, aman.
+
+### Android Share Intent (SIAP DI MANIFEST, HANDLER BELUM DIUJI DI HP)
+
+`pyproject.toml` sudah mendeklarasikan intent filter SEND `text/plain`, jadi app akan muncul di share sheet Android. **Menerima** teks yang dibagikan membutuhkan native bridge; scaffolding `handle_shared_route()` di `main.py` sudah menunggu route dari deep link. Ini belum diuji di perangkat — jangan anggap berfungsi sebelum dites di HP.
 
 ## Catatan MVP / keterbatasan
-1. Integrasi Android Share Intent belum dipasang pada scaffold ini. Fitur input manual sudah tersedia. Share Intent perlu konfigurasi Android manifest/intent handling sesuai versi Flet, lalu diuji di perangkat nyata.
-2. Database SQLite berada di folder project untuk memudahkan prototype desktop. Untuk APK produksi, pindahkan DB ke direktori aplikasi menggunakan path aplikasi Flet/platform agar writable dan persisten.
-3. Metadata hanya best-effort. Banyak situs membatasi scraping atau tidak menyediakan Open Graph.
-4. Preview image URL dapat gagal dimuat; kartu tetap menampilkan fallback.
-5. Belum ada akun, cloud sync, atau enkripsi.
+1. Share intent: manifest terpasang, mekanisme terima datanya perlu bridge + uji perangkat nyata.
+2. Metadata best-effort: banyak situs membatasi scraping atau tidak menyediakan Open Graph.
+3. Belum ada akun, cloud sync, atau enkripsi.
 
 ## Struktur
 - `main.py`: UI dan navigasi
-- `database/db.py`: SQLite CRUD dan pencarian
+- `database/db.py`: SQLite CRUD dan pencarian (lokasi DB app-scoped)
 - `services/metadata.py`: pengambilan Open Graph
+- `services/urls.py`: normalisasi/validasi URL dan ekstraksi URL dari teks
+- `tests/test_db.py`: test CRUD, search, validasi URL
+- `pyproject.toml`: konfigurasi build Android (intent filter, permission)
 - `AGENT_HANDOFF.md`: instruksi lanjutan untuk coding agent
+
+## Kompatibilitas flet 1.x (penting)
+- `ft.View(route="/", controls=[...])` — **wajib keyword**; gaya lama `ft.View("/", [...])` menghasilkan layar abu-abu tanpa error.
+- `ft.run(main)` (bukan `ft.app`), `page.show_dialog(...)`/`page.pop_dialog()` (bukan `page.open/close`).
+- `page.push_route()` async — panggil via `page.run_task(...)`.
+- `page.window.width/height`, `page.launch_url` → `UrlLauncher().launch_url(...)`, clipboard → `Clipboard().get()`.
+- `ft.Button`/`ft.TextButton` (bukan ElevatedButton), `ft.PopupMenuItem(content=...)`, `ft.Border.all(...)`, `ft.Alignment.CENTER`.
