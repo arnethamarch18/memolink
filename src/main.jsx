@@ -1,0 +1,233 @@
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  allLinks, addLinkUnique, updateLink, deleteLink, importLinks,
+  takePendingShares, clearPendingShares, savePendingShare,
+} from "./store.js";
+import "./style.css";
+
+const filters = ["All", "TikTok", "Shopee", "Instagram", "YouTube", "Website"];
+const domainOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const sourceOf = (url) => {
+  const d = domainOf(url).toLowerCase();
+  if (d.includes("tiktok")) return "TikTok";
+  if (d.includes("shopee")) return "Shopee";
+  if (d.includes("instagram")) return "Instagram";
+  if (d.includes("youtube") || d === "youtu.be") return "YouTube";
+  return "Website";
+};
+const firstUrl = (value) => {
+  const m = String(value || "").match(/https?:\/\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[),.;!?]+$/, "") : "";
+};
+const dateLabel = (v) => { try { return new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); } catch { return ""; } };
+const URL_RE = /^https?:\/\/\S+$/i;
+// Draft delivered via the URL (template-mode E2E / Android Chrome payload
+// fallback); always treated as unconfirmed draft text, never auto-saved.
+function prefillUrl() {
+  if (typeof window === "undefined") return "";
+  const params = new URLSearchParams(location.search);
+  return params.get("prefill") || "";
+}
+
+function App() {
+  const [links, setLinks] = useState([]);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [sheet, setSheet] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [url, setUrl] = useState("");
+  const [keywords, setKeywords] = useState("");
+  const [title, setTitle] = useState("");
+  const [toast, setToast] = useState("");
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [pendingShare, setPendingShare] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const consumedRef = useRef(0);
+  // Shared window object for the E2E harness; initialized once, updated
+  // idempotently each render so async writes (saveCount) survive re-renders.
+  if (!window.__LC_TEST__) window.__LC_TEST__ = { drafts: [], shareQueue: 0, sheetOpen: false, sheetMode: "", saveCount: 0, linksCount: 0, toast: "", formUrl: "" };
+  const setTest = (patch) => Object.assign(window.__LC_TEST__, patch);
+  setTest({ sheetOpen: sheet, sheetMode: editing ? "edit" : sheet ? "add" : "", formUrl: url, linksCount: links.length, toast });
+
+  const refresh = useCallback(async () => setLinks(await allLinks()), []);
+
+  const consumeShare = useCallback(async () => {
+    if (consumedRef.current > 1) return;
+    consumedRef.current += 1;
+    try {
+      const drafts = await takePendingShares();
+      setTest({ shareQueue: drafts.length });
+      if (!drafts.length) return;
+      const first = firstUrl(drafts[0].payload) || drafts[0].payload.trim();
+      // Re-queue entries we are not presenting yet so a share arriving while
+      // the form is already open is never silently dropped.
+      const rest = drafts.slice(1);
+      if (rest.length) await savePendingShare(rest);
+      else await clearPendingShares();
+      setTest({ drafts: [drafts[0]], shareQueue: rest.length });
+      setPendingShare(drafts[0].payload);
+      setUrl(first || "");
+      setKeywords("");
+      setFormKey((k) => k + 1);
+      setSheet(true);
+      history.replaceState({}, "", "/");
+    } catch (err) {
+      console.warn("Share draft unavailable:", err);
+      setToast("Draft share gagal dibuka. Coba share ulang.");
+    }
+  }, []);
+
+  // Prefill draft via URL (template-mode E2E stand-in for POST /share):
+  // opens the form as an unconfirmed draft, never auto-saves.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const pre = params.get("prefill");
+    if (!pre) return;
+    const first = firstUrl(pre) || pre.trim();
+    setPendingShare(pre);
+    setUrl(first);
+    setSheet(true);
+    history.replaceState({}, "", "/");
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("Service worker registration failed", err));
+    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener("beforeinstallprompt", handler);
+    navigator.serviceWorker?.addEventListener("message", (event) => {
+      if (event.data?.type === "LC_SHARE_QUEUED") consumeShare();
+    });
+    if (new URLSearchParams(location.search).has("shared")) consumeShare();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-check for drafts on focus/visibility (app re-opened from background):
+  // drains the queue regardless of the ?shared query, because a PWA opened
+  // from its icon after a share still owes the user their draft.
+  function onVisible() {
+    if (document.visibilityState === "visible" && location.search.includes("shared")) consumeShare();
+  }
+  // Expose current drafts to the template-driven E2E harness (share scenario).
+  useEffect(() => {
+    let cancelled = false;
+    takePendingShares().then((d) => { if (!cancelled) setTest({ shareQueue: d.length }); });
+    return () => { cancelled = true; };
+  }, [pendingShare, toast]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2400);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const shown = useMemo(() => links.filter((x) => {
+    const hay = `${x.url} ${x.title || ""} ${x.keywords || ""} ${x.domain || ""}`.toLowerCase();
+    return hay.includes(query.toLowerCase()) && (filter === "All" || sourceOf(x.url) === filter);
+  }), [links, query, filter]);
+
+  function openAdd() {
+    setEditing(null); setUrl(""); setKeywords(""); setTitle(""); setPendingShare(""); setSheet(true);
+  }
+  function openEdit(item) {
+    setEditing(item); setUrl(item.url); setKeywords(item.keywords || ""); setTitle(item.title || ""); setPendingShare(""); setSheet(true);
+  }
+  function closeSheet() {
+    setSheet(false);
+    setPendingShare("");
+    setTest({ drafts: [], sheetOpen: false });
+    if (consumedRef.current > 1) consumedRef.current = 1;
+  }
+  async function save(e) {
+    e.preventDefault();
+    const clean = url.trim();
+    if (!URL_RE.test(clean)) { setToast("Masukkan URL yang valid (http/https)."); return; }
+    const item = { url: clean, keywords: keywords.trim(), title: title.trim(), image_url: editing?.image_url || "", domain: domainOf(clean), saved_at: editing?.saved_at || new Date().toISOString() };
+    if (editing) await updateLink({ ...editing, ...item });
+    else {
+      const result = await addLinkUnique(item);
+      if (!result.ok) { setToast("Link sudah ada di koleksi."); return; }
+      setTest({ saveCount: window.__LC_TEST__.saveCount + 1 });
+    }
+    closeSheet();
+    await refresh();
+    setToast(editing ? "Link diperbarui" : "Link tersimpan");
+    // Another queued share draft (share made while a draft was already
+    // open) should present right after saving the previous one.
+    const remaining = await takePendingShares();
+    if (remaining.length) {
+      consumedRef.current = 1;
+      consumeShare();
+    }
+  }
+  async function remove(item) {
+    if (!confirm("Hapus link ini dari koleksi?")) return;
+    await deleteLink(item.id); await refresh(); setToast("Link dihapus");
+  }
+  async function exportData() {
+    const data = await allLinks();
+    const blob = new Blob([JSON.stringify({ app: "Link Collector", version: 1, exported_at: new Date().toISOString(), links: data }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "link-collector-backup.json"; a.click(); URL.revokeObjectURL(a.href);
+    setToast("Backup diunduh");
+  }
+  async function importData(e) {
+    const file = e.target.files?.[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const rows = Array.isArray(data) ? data : data.links;
+      const report = await importLinks(rows);
+      await refresh();
+      setToast(`Import ${report.imported} baru, ${report.duplicates} duplikat dilewati, ${report.skipped} data tidak valid`);
+    } catch (err) { setToast("Gagal impor: " + err.message); }
+    e.target.value = "";
+  }
+
+  return <main className="app-shell">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark">L</div><div><div className="brand-name">Link Collector</div><div className="brand-sub">Save it. Tag it. Find it.</div></div></div>
+      <div className="header-actions">
+        {installPrompt && <button className="icon-btn" title="Install app" onClick={async()=>{installPrompt.prompt();setInstallPrompt(null);}}>↓</button>}
+        <button className="icon-btn" title="Export backup" onClick={exportData}>↥</button>
+        <label className="icon-btn file-btn" title="Import backup">↧<input type="file" accept="application/json,.json" onChange={importData}/></label>
+      </div>
+    </header>
+    <section className="intro">
+      <div><p className="eyebrow">YOUR PERSONAL LINK LIBRARY</p><h1>Semua link penting,<br/><span>nggak hilang lagi.</span></h1><p className="intro-copy">Simpan sekarang, temukan kapan saja.</p></div>
+      <div className="hero-art" aria-hidden="true"><div className="orb"></div><div className="paper"><i></i><i></i><i></i><b>↗</b></div><div className="spark">✦</div></div>
+    </section>
+    <div className="toolbar">
+      <label className="search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari link atau keyword..." /></label>
+      <button className="primary add-desktop" onClick={openAdd}>＋ Tambah Link</button>
+    </div>
+    <nav className="filters" aria-label="Filter platform">{filters.map(f=><button key={f} className={filter===f?"chip active":"chip"} onClick={()=>setFilter(f)}>{f}</button>)}</nav>
+    <div className="section-heading"><div><h2>Koleksi kamu</h2><p>{shown.length} link tersimpan</p></div></div>
+    {shown.length ? <div className="grid">{shown.map(item=><article className="link-card" key={item.id}>
+      <div className={`thumb ${sourceOf(item.url).toLowerCase()}`}><span>{sourceOf(item.url)}</span><b>{sourceOf(item.url)==="YouTube"?"▶":sourceOf(item.url)==="TikTok"?"♪":sourceOf(item.url)==="Instagram"?"◎":sourceOf(item.url)==="Shopee"?"S":"↗"}</b></div>
+      <div className="card-body"><div className="card-domain">{item.domain || domainOf(item.url)}</div><h3>{item.title || item.keywords || item.domain || item.url}</h3>
+        {item.keywords && <div className="tags">{item.keywords.split(",").map((k,i)=><span key={i}>#{k.trim()}</span>)}</div>}
+        <div className="card-foot"><span>{dateLabel(item.saved_at)}</span><div className="card-actions"><button onClick={()=>openEdit(item)} aria-label="Edit">✎</button><button onClick={()=>remove(item)} aria-label="Hapus">×</button><a href={item.url} target="_blank" rel="noreferrer" aria-label="Buka link">↗</a></div></div>
+      </div>
+    </article>)}</div> : <div className="empty"><div className="empty-icon">↗</div><h3>{links.length ? "Link tidak ditemukan" : "Koleksimu masih kosong"}</h3><p>{links.length ? "Coba kata kunci atau filter lain." : "Mulai simpan link favorit dari mana saja."}</p><button className="primary" onClick={openAdd}>＋ Tambah Link</button></div>}
+    <button className="fab" onClick={openAdd} aria-label="Tambah link">＋</button>
+    <footer><span>Link Collector</span><span>Data tersimpan di perangkat ini</span></footer>
+    {sheet && <div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)closeSheet();}}><section className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div className="sheet-handle"></div><div className="sheet-head"><div><p className="eyebrow">{editing?"UPDATE YOUR COLLECTION":"SAVE SOMETHING GOOD"}</p><h2 id="sheet-title">{editing?"Edit Link":"Tambah Link"}</h2></div><button className="close" onClick={closeSheet}>×</button></div>
+      {pendingShare && <p className="share-note">Link diterima dari menu Share. Periksa URL, tambahkan keyword, lalu tekan Simpan.</p>}
+      <form key={formKey} onSubmit={save}>
+        <label className="field"><span>Link URL</span><input autoFocus type="url" required placeholder="https://..." value={url} onChange={e=>setUrl(e.target.value)}/></label>
+        <label className="field"><span>Judul (opsional)</span><input placeholder="Judul link" value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label className="field"><span>Keyword</span><input placeholder="contoh: resep, inspirasi, outfit" value={keywords} onChange={e=>setKeywords(e.target.value)}/><small>Pisahkan beberapa keyword dengan koma.</small></label>
+        <button className="primary save-btn" type="submit">Simpan Link</button>
+      </form>
+    </section></div>}
+    {toast && <div className="toast">{toast}</div>}
+  </main>;
+}
+
+createRoot(document.getElementById("root")).render(<App/>);
