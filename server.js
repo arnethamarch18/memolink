@@ -21,7 +21,8 @@ const proto = process.env.TRUST_PROXY === "1"
   ? (req) => (req.headers["x-forwarded-proto"] || "").split(",")[0].trim()
   : null;
 app.use((req, res, next) => {
-  const isHttps = proto ? proto(req) === "https" : false;
+  const local = ["127.0.0.1", "::1", "localhost"].includes(req.hostname);
+  const isHttps = local || (proto ? proto(req) === "https" : false);
   if (!isHttps && (req.path === "/manifest.json" || req.path === "/sw.js")) {
     return res.status(404).end();
   }
