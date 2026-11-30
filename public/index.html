@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F7F2">
+  <title>Link Collector — semua link penting, satu tempat</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="wrap">
+
+    <header class="topbar">
+      <div>
+        <h1>Link Collector</h1>
+        <p class="sub">Semua link penting, satu tempat.</p>
+      </div>
+      <div class="actions">
+        <button id="btn-share" class="icon-btn" aria-label="Bagikan link ke Link Collector" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 1 0-3-3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0 0 6c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92z"/></svg>
+        </button>
+        <button id="btn-add" class="icon-btn" aria-label="Tambah link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4h4v2h-4v4h-2v-4H7v-2h4V7h2z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="search-row">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.49 4.49 0 0 1 9.5 14z"/></svg>
+      <input id="q" type="search" placeholder="Cari keyword atau topik..." autocomplete="off">
+    </section>
+
+    <section class="view-row">
+      <h2>Koleksi kamu</h2>
+      <div class="segmented" role="group" aria-label="Mode tampilan">
+        <button id="btn-grid" class="seg active" data-mode="grid" aria-label="Grid">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm0 10h8v8H3v-8zm10-10h8v8h-8V3zm0 10h8v8h-8v-8z"/></svg>
+        </button>
+        <button id="btn-list" class="seg" data-mode="list" aria-label="List">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section id="add" class="add hidden" aria-label="Simpan link baru">
+      <div class="add-head">
+        <button id="btn-back" class="icon-btn" aria-label="Kembali">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+        <strong>Simpan link</strong>
+      </div>
+      <form id="add-form" novalidate>
+        <label class="lbl" for="url">URL</label>
+        <input id="url" name="url" type="url" inputmode="url" placeholder="https://example.com/article" required>
+        <button type="button" id="btn-paste" class="txt-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+          Paste dari clipboard
+        </button>
+        <label class="lbl" for="keywords">Keyword</label>
+        <input id="keywords" name="keywords" type="text" placeholder="contoh: resep kopi susu" required>
+        <p class="hint">Contoh keyword: coffee shop, resep, tutorial python</p>
+        <button type="submit" id="btn-save" class="primary">Simpan link</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="empty" class="empty hidden">
+      <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+      <strong>Belum ada link yang cocok</strong>
+      <span>Simpan link pertama kamu atau coba keyword lain.</span>
+    </section>
+
+    <main id="collection" aria-live="polite"></main>
+  </div>
+
+  <dialog id="edit-dialog" class="dlg">
+    <form method="dialog">
+      <h3>Edit keyword</h3>
+      <input id="edit-input" type="text" placeholder="keyword baru">
+      <div class="dlg-actions">
+        <button type="button" id="btn-cancel" class="txt-btn">Batal</button>
+        <button type="button" id="btn-ok" class="primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="snackbar" class="snackbar" role="status"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
