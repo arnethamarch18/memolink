@@ -1,4 +1,8 @@
-# Link Collector H5 / PWA
+# Link Collector H5 / PWA — LATEST
+
+> ⭐ **BRANCH INI VERSI TERBARU** (`web-h5-latest`). Aplikasi sudah live di:
+> **https://serene-trifle-e3ccb8.netlify.app**
+> Lihat [DEPLOY.md](DEPLOY.md) untuk detail deployment. Branch `main` = prototype Python+Flet lama, branch `web-h5` = percobaan H5+Node lama. Gunakan yang di branch ini.
 
 Satu aplikasi responsive untuk Android dan iPhone. Frontend React + Vite, penyimpanan lokal IndexedDB, tanpa backend, akun, atau cloud.
 
