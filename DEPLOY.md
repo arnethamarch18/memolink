@@ -21,13 +21,19 @@ git push -u origin main
 
 1. Daftar/login di dash.cloudflare.com (tanpa kartu kredit).
 2. Workers & Pages → Create → Pages → Connect to Git → pilih repo `link-collector`.
-3. Build settings:
-   - Framework preset: **Vite** (atau None, isi manual)
-   - Build command: `npm run build`
-   - Build output directory: `link_collector_h5/dist`
-   - Root directory: `/` (repo berisi folder `link_collector_h5`)
+3. Build settings (pilih sesuai struktur repo):
+   - **Repo berisi folder `link_collector_h5/`** (repo root = induk project):
+     - Framework preset: **Vite**
+     - Build command: `npm run build`
+     - Build output directory: `link_collector_h5/dist`
+     - Root directory: (kosong / `/`)
+   - **Repo berakar langsung di project Vite** (isi repo = isi `link_collector_h5`):
+     - Framework preset: **Vite**
+     - Build command: `npm run build`
+     - Build output directory: `dist`
+     - Root directory: (kosong / `/`)
 
-   Jika repo berakar langsung di project Vite (tanpa folder), set Root directory `link_collector_h5`.
+   Catatan: repositori hasil komit di `Temp/link-collector/link_collector_h5` adalah varian kedua (output `dist`).
 4. Save and Deploy. URL gratis otomatis: `https://link-collector.pages.dev` (atau nama lain).
 
 Update berikutnya: `git push` → Cloudflare build & deploy otomatis.
