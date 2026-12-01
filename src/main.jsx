@@ -12,7 +12,8 @@ const domainOf = (url) => { try { return new URL(url).hostname.replace(/^www\./,
 const sourceOf = (url) => {
   const d = domainOf(url).toLowerCase();
   if (d.includes("tiktok")) return "TikTok";
-  if (d.includes("shopee")) return "Shopee";
+  // shp.ee + subdomains = Shopee short links (id.shp.ee/...)
+  if (d.includes("shopee") || d.endsWith("shp.ee")) return "Shopee";
   if (d.includes("instagram")) return "Instagram";
   if (d.includes("youtube") || d === "youtu.be") return "YouTube";
   return "Website";
