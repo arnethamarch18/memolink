@@ -14,11 +14,12 @@
 - Search, source filters, add/edit/delete, JSON import/export.
 - Duplicate URLs rejected on manual add (toast) and skipped on import, which now reports `Import N baru, N duplikat dilewati, N data tidak valid`.
 - PWA manifest with Android `share_target` POST `/share`; maskable icons + 180px apple-touch-icon + iOS meta tags.
-- Service worker (`public/sw.js`, cache version `lc-v2`):
-  - App-shell cache-first (`app-shell-lc-v2`): precache `/`, index.html, manifest, icons; network-first navigation update.
-  - Runtime cache (`runtime-lc-v2`) for hashed assets, cache-first.
+- Service worker (`public/sw.js`, cache version `lc-v3`):
+  - App-shell cache-first (`app-shell-lc-v3`): precache `/`, index.html, manifest, icons; network-first navigation update.
+  - Runtime cache (`runtime-lc-v3`) for hashed assets, cache-first.
   - Stale cache cleanup on activate.
 - Incoming Android share payloads are queued in IndexedDB `meta/pendingShare` as an array of `{payload, at}` (not a single slot), so consecutive shares never overwrite each other. v1 single-string drafts are migrated on read.
+- Card thumbnails: `image_url` > YouTube thumb (`i.ytimg.com`, derived from the video id) > Google s2 favicon > legacy glyph. Titles/thumbnails are enriched at save time (YouTube official oEmbed; noembed.com for other hosts; 6s timeout) and backfilled on load for links saved before this feature — hosts that return nothing are skipped for the session (`lc-meta-skip` in sessionStorage). TikTok/Instagram/Shopee stay favicon/glyph: they block anonymous scraping, and no third-party proxy is allowed (product rule).
 - The page drains the queue on `?shared=1` (SW redirect target), on `LC_SHARE_QUEUED` message from the SW, after saving a draft when more remain queued, and on visibilitychange while `?shared=1` is still present.
 - Closing the form without saving keeps the draft dropped by user intent; saving presents the next queued draft.
 - Mobile UX: 16px inputs (no iOS focus zoom), safe-area-inset top/bottom, keyboard-open keeps the sheet in the visual viewport, 44px+ touch targets, no tap highlight delay.
