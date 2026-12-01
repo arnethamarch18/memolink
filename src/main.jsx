@@ -22,6 +22,49 @@ const firstUrl = (value) => {
 };
 const dateLabel = (v) => { try { return new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); } catch { return ""; } };
 const URL_RE = /^https?:\/\/\S+$/i;
+const YT_RE = /(?:youtube\.com\/(?:watch\?.*?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i;
+const ytId = (url) => { const m = String(url || "").match(YT_RE); return m ? m[1] : ""; };
+const ytThumb = (url) => { const id = ytId(url); return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : ""; };
+// Real thumbnail + title for YouTube links via the official oEmbed endpoint
+// (sends CORS headers, no API key). Offline/private/deleted videos still get
+// the deterministic ytimg URL; generic sites never expose og: tags cross-origin,
+// so they fall back to favicon rendering in Thumb.
+const fetchJson = async (url, ms = 6000) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctrl.signal }); return r.ok ? await r.json() : null; }
+  catch { return null; }
+  finally { clearTimeout(timer); }
+};
+async function enrichYouTube(url) {
+  const id = ytId(url);
+  if (!id) return {};
+  const j = await fetchJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
+  if (!j) return { image_url: ytThumb(url) };
+  return { title: j.title || "", image_url: j.thumbnail_url || ytThumb(url) };
+}
+// Multi-provider oEmbed for non-YouTube links; providers lacking the host
+// simply return null and the card falls back to favicon/glyph.
+async function enrichGeneric(url) {
+  const j = await fetchJson("https://noembed.com/embed?url=" + encodeURIComponent(url));
+  if (!j || j.error) return {};
+  return { title: j.title || "", image_url: j.thumbnail_url || "" };
+}
+
+// Card thumbnail: persisted og image > YouTube thumb > brand favicon > glyph.
+function Thumb({ item }) {
+  const kind = sourceOf(item.url).toLowerCase();
+  const domain = item.domain || domainOf(item.url);
+  const real = item.image_url || (kind === "youtube" ? ytThumb(item.url) : "");
+  const fallbacks = [real, domain ? `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(domain)}` : ""].filter(Boolean);
+  const [stage, setStage] = useState(0);
+  useEffect(() => setStage(0), [real, domain]);
+  const src = stage < fallbacks.length ? fallbacks[stage] : "";
+  return <div className={`thumb ${kind}`}>
+    <span>{sourceOf(item.url)}</span>
+    {src ? <img className={stage === 0 && real ? "thumb-img" : "thumb-fav"} src={src} loading="lazy" alt="" onError={() => setStage(stage + 1)} /> : <b>{kind === "youtube" ? "▶" : kind === "tiktok" ? "♪" : kind === "instagram" ? "◎" : kind === "shopee" ? "S" : "↗"}</b>}
+  </div>;
+}
 // Draft delivered via the URL (template-mode E2E / Android Chrome payload
 // fallback); always treated as unconfirmed draft text, never auto-saved.
 function prefillUrl() {
@@ -127,6 +170,34 @@ function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Backfill thumbnails/titles for links saved before preview existed.
+  // Only YouTube (deterministic) and noembed-supported hosts; failed hosts are
+  // skipped for the session so we never re-fetch known-bad sources on reload.
+  useEffect(() => {
+    if (!links.length) return;
+    let cancelled = false;
+    (async () => {
+      const skip = JSON.parse(sessionStorage.getItem("lc-meta-skip") || "[]");
+      let changed = false;
+      for (const item of links) {
+        if (item.image_url) continue;
+        const host = domainOf(item.url).toLowerCase();
+        if (skip.some((s) => host.endsWith(s))) continue;
+        let extra = ytId(item.url) ? await enrichYouTube(item.url) : await enrichGeneric(item.url);
+        if (cancelled) return;
+        if (!extra.image_url && !extra.title) {
+          if (!skip.includes(host)) { skip.push(host); sessionStorage.setItem("lc-meta-skip", JSON.stringify(skip)); }
+          continue;
+        }
+        const patch = { title: item.title || extra.title || "", image_url: extra.image_url || "" };
+        if (patch.image_url || (patch.title && !item.title)) { await updateLink({ ...item, ...patch }); changed = true; }
+        else if (!skip.includes(host)) { skip.push(host); sessionStorage.setItem("lc-meta-skip", JSON.stringify(skip)); }
+      }
+      if (changed && !cancelled) await refresh();
+    })();
+    return () => { cancelled = true; };
+  }, [links.length]);
+
   const shown = useMemo(() => links.filter((x) => {
     const hay = `${x.url} ${x.title || ""} ${x.keywords || ""} ${x.domain || ""}`.toLowerCase();
     return hay.includes(query.toLowerCase()) && (filter === "All" || sourceOf(x.url) === filter);
@@ -148,7 +219,9 @@ function App() {
     e.preventDefault();
     const clean = url.trim();
     if (!URL_RE.test(clean)) { setToast("Masukkan URL yang valid (http/https)."); return; }
-    const item = { url: clean, keywords: keywords.trim(), title: title.trim(), image_url: editing?.image_url || "", domain: domainOf(clean), saved_at: editing?.saved_at || new Date().toISOString() };
+    let extra = {};
+    if (!editing) extra = ytId(clean) ? await enrichYouTube(clean) : await enrichGeneric(clean);
+    const item = { url: clean, keywords: keywords.trim(), title: title.trim() || extra.title || "", image_url: editing?.image_url || extra.image_url || "", domain: domainOf(clean), saved_at: editing?.saved_at || new Date().toISOString() };
     if (editing) await updateLink({ ...editing, ...item });
     else {
       const result = await addLinkUnique(item);
@@ -208,7 +281,7 @@ function App() {
     <nav className="filters" aria-label="Filter platform">{filters.map(f=><button key={f} className={filter===f?"chip active":"chip"} onClick={()=>setFilter(f)}>{f}</button>)}</nav>
     <div className="section-heading"><div><h2>Koleksi kamu</h2><p>{shown.length} link tersimpan</p></div></div>
     {shown.length ? <div className="grid">{shown.map(item=><article className="link-card" key={item.id}>
-      <div className={`thumb ${sourceOf(item.url).toLowerCase()}`}><span>{sourceOf(item.url)}</span><b>{sourceOf(item.url)==="YouTube"?"▶":sourceOf(item.url)==="TikTok"?"♪":sourceOf(item.url)==="Instagram"?"◎":sourceOf(item.url)==="Shopee"?"S":"↗"}</b></div>
+      <Thumb item={item}/>
       <div className="card-body"><div className="card-domain">{item.domain || domainOf(item.url)}</div><h3>{item.title || item.keywords || item.domain || item.url}</h3>
         {item.keywords && <div className="tags">{item.keywords.split(",").map((k,i)=><span key={i}>#{k.trim()}</span>)}</div>}
         <div className="card-foot"><span>{dateLabel(item.saved_at)}</span><div className="card-actions"><button onClick={()=>openEdit(item)} aria-label="Edit">✎</button><button onClick={()=>remove(item)} aria-label="Hapus">×</button><a href={item.url} target="_blank" rel="noreferrer" aria-label="Buka link">↗</a></div></div>

@@ -1,5 +1,5 @@
 /* Link Collector service worker — app-shell cache + Web Share Target receiver. */
-const VERSION = "lc-v2";
+const VERSION = "lc-v3";
 const APP_SHELL = `app-shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const SHELL_ASSETS = [
