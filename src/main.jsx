@@ -5,6 +5,7 @@ import {
   takePendingShares, clearPendingShares, savePendingShare,
 } from "./store.js";
 import "./style.css";
+import { BRAND_CHIP } from "./brands.js";
 
 const filters = ["All", "TikTok", "Shopee", "Instagram", "YouTube", "Website"];
 const domainOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -51,18 +52,29 @@ async function enrichGeneric(url) {
   return { title: j.title || "", image_url: j.thumbnail_url || "" };
 }
 
-// Card thumbnail: persisted og image > YouTube thumb > brand favicon > glyph.
+// Card thumbnail: persisted og image > YouTube thumb > brand chip (inline SVG,
+// colored square + white logo) > generic favicon for unknown websites.
 function Thumb({ item }) {
-  const kind = sourceOf(item.url).toLowerCase();
+  const source = sourceOf(item.url);
+  const kind = source.toLowerCase();
   const domain = item.domain || domainOf(item.url);
   const real = item.image_url || (kind === "youtube" ? ytThumb(item.url) : "");
-  const fallbacks = [real, domain ? `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(domain)}` : ""].filter(Boolean);
+  const chipKey = kind === "website" ? "" : kind;
+  const chip = BRAND_CHIP[chipKey] || null;
+  const fallbacks = [
+    real,
+    chip ? "" : domain ? `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(domain)}` : "",
+  ].filter(Boolean);
   const [stage, setStage] = useState(0);
   useEffect(() => setStage(0), [real, domain]);
   const src = stage < fallbacks.length ? fallbacks[stage] : "";
   return <div className={`thumb ${kind}`}>
-    <span>{sourceOf(item.url)}</span>
-    {src ? <img className={stage === 0 && real ? "thumb-img" : "thumb-fav"} src={src} loading="lazy" alt="" onError={() => setStage(stage + 1)} /> : <b>{kind === "youtube" ? "▶" : kind === "tiktok" ? "♪" : kind === "instagram" ? "◎" : kind === "shopee" ? "S" : "↗"}</b>}
+    <span className="src-badge">{source}</span>
+    {src
+      ? <img className={stage === 0 && real ? "thumb-img" : "thumb-fav"} src={src} loading="lazy" alt="" onError={() => setStage(stage + 1)} />
+      : chip
+        ? <span className="brand-chip" style={{ background: chip.color }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={chip.d} /></svg></span>
+        : <b>↗</b>}
   </div>;
 }
 // Draft delivered via the URL (template-mode E2E / Android Chrome payload
