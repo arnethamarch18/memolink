@@ -1,4 +1,58 @@
-# Agent handoff — Link Collector H5/PWA (v2)
+# Agent handoff — Memolink (Link Collector H5/PWA v3)
+
+## Memolink safe update (2 Des 2026)
+Rebrand + redesign + folder feature sesuai `Downloads/Memolink-Developer-Handover/` dan
+SAFE UPDATE INSTRUCTIONS user. Semua fungsi v2 dipertahankan; verifikasi headless PASS
+(lihat daftar di bawah). SW `lc-v6`. Backup pra-update: `link-collector/link_collector_h5_backup_20261202_104219.tar.gz`.
+
+### Yang berubah
+- **Desain**: design-tokens.json → CSS variables (`--md-*`, `--m3-*`) di `src/style.css`;
+  Roboto; lavender/purple M3; Home = search `Type what you have on mind` + tombol Sort
+  (⇅) + View (▦/☰) + chip platform + section Folder/Latest/All collapsible (satu terbuka)
+  + folder strip horizontal + FAB (+) dengan pilihan Folder/Link.
+- **Folder**: store baru `folders` (IndexedDB v2, nama DB tetap `link-collector-local`), field
+  opsional `folder_id` di link record (1 link maks 1 folder; link lama tanpa field = untagged).
+  CRUD folder (create/rename/delete), move link via card menu → Pindah folder, dropdown folder
+  di form link dengan `Add New…`, folder strip menampilkan nama + jumlah link + menu
+  (rename/hapus). Hapus folder melepas link-nya (tidak menghapus link).
+- **Sort**: Latest/Oldest Date Added, Title, Keyword (menu ⇅, persist di localStorage `lc-sort`).
+- **View**: Grid/List (persist `lc-view`); List = row horizontal, tanpa chip folder.
+- **Onboarding**: carousel 3 slide pertama kali (`lc-onboarded`), page indicator, tombol
+  + ADD LINK (langsung buka form), Skip.
+- **Export/Import v2**: backup JSON baru menyertakan `folders` + field `folder` per link
+  (nama). Import menerima file v1 maupun v2; folder dari backup dibuat jika belum ada.
+- **Branding**: nama Memolink, manifest + theme_color `#6f4db3`, offline page, index.html.
+
+### Yang TIDAK berubah
+- Data fields existing `id,url,keywords,title,image_url,domain,saved_at` tetap; `folder_id`
+  hanya field tambahan nullable.
+- Semua mekanisme share queue, SW lc-v6 (hanya VERSION bump), offline, safe-area, keyboard
+  sheet, hook `window.__LC_TEST__` (sheetMode kini "add"/"edit"/"folder").
+
+### Verifikasi headless (PASS semua) 2 Des 2026
+- Onboarding: tampil, 3 slide + dots, skip, tidak muncul ulang, ADD LINK buka form. PASS
+- Add/edit/delete link, duplikat ditolak ("Link sudah ada di koleksi."). PASS
+- Search ("rickroll"→1 kartu), filter chip Shopee (+checkmark, toggle ke All). PASS
+- Sort 4 opsi + arah benar (oldest → TikTok 1 Jan paling atas; keyword → alfabetis). PASS
+- Grid/List switch + persist reload; section accordion (buka satu menutup lain) + persist. PASS
+- Folder: create (FAB→Folder, tombol Simpan disabled saat kosong), rename, hapus
+  (link selamat jadi untagged), move via card menu, dropdown Add New, duplikat nama ditolak. PASS
+- Import v1: `3 baru, 0 duplikat, 1 tidak valid`; re-import: `0 baru, 3 duplikat, 1 invalid`;
+  v2 dengan folder → folder `Resep` dibuat + link ter-tag. PASS
+- Share queue: draft di `meta/pendingShare` → `?shared=1` membuka form prefilled, tidak
+  auto-save, close membuang draft. PASS
+- Offline (network blocked): app shell + React boot dari cache SW lc-v6, brand Memolink. PASS
+- Mobile 390px & desktop 1280px: tanpa horizontal overflow; sheet FAB + pilihan Folder/Link. PASS
+
+### Catatan pengujian fisik (belum dilakukan, butuh HP)
+- Install PWA + share dari aplikasi Android (cold/warm start).
+- Safe-area & keyboard di perangkat iOS/Android nyata.
+
+---
+
+# Riwayat v2 — Link Collector H5/PWA
+
+
 
 ## Product decisions (locked)
 - H5/PWA, compatible responsive with Android and iPhone.

@@ -1,5 +1,5 @@
 /* Link Collector service worker — app-shell cache + Web Share Target receiver. */
-const VERSION = "lc-v5";
+const VERSION = "lc-v6";
 const APP_SHELL = `app-shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const SHELL_ASSETS = [
@@ -51,7 +51,7 @@ self.addEventListener("fetch", (event) => {
         const cached = await caches.match("/index.html");
         if (cached) return cached;
         return new Response(
-          "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Link Collector — offline</title></head><body><h1>Link Collector</h1><p>Kamu sedang offline. Buka aplikasi saat tersambung internet sekali untuk memasang versi offline.</p></body></html>",
+          "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Memolink — offline</title></head><body><h1>Memolink</h1><p>Kamu sedang offline. Buka aplikasi saat tersambung internet sekali untuk memasang versi offline.</p></body></html>",
           { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
         );
       }
