@@ -113,6 +113,9 @@ function App() {
   const [sheet, setSheet] = useState(false);        // add/edit link form
   const [folderSheet, setFolderSheet] = useState(false); // create/rename folder form
   const [folderDraft, setFolderDraft] = useState(null);  // {id?, name}
+  // Where the folder sheet was opened from: "link-form" (return there after save/close),
+  // "fab"/"strip"/other (default home behavior).
+  const [folderReturnTo, setFolderReturnTo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [url, setUrl] = useState("");
   const [keywords, setKeywords] = useState("");
@@ -351,6 +354,9 @@ function App() {
       }
       setFolderSheet(false);
       setFolderDraft(null);
+      // Created from the Add/Edit Link form → resume that flow with the new
+      // folder preselected (the link fields above are untouched state).
+      if (folderReturnTo === "link-form") { setFolderReturnTo(null); setSheet(true); }
       await refresh();
     } catch (err) { setToast(err.message); }
   }
@@ -412,7 +418,15 @@ function App() {
     </label>
   );
   const handleFolderSelect = (val) => {
-    if (val === "__new") { setFolderChoice(null); setFolderDraft(null); setSheet(false); setFolderSheet(true); return; }
+    if (val === "__new") {
+      // Pause the link form while the user creates a folder; restore it right after.
+      setFolderChoice(null);
+      setFolderDraft(null);
+      setFolderReturnTo("link-form");
+      setSheet(false);
+      setFolderSheet(true);
+      return;
+    }
     setFolderChoice(val);
   };
 
@@ -546,10 +560,10 @@ function App() {
 
     <footer><span>Memolink</span><span>Data tersimpan di perangkat ini</span></footer>
 
-    {(sheet || folderSheet) && <div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget){if(folderSheet){setFolderSheet(false);setFolderDraft(null);if(editing&&!sheet)setSheet(true);}else closeSheet();}}}>
+    {(sheet || folderSheet) && <div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget){if(folderSheet){setFolderSheet(false);setFolderDraft(null);if(folderReturnTo==="link-form"){setFolderReturnTo(null);setSheet(true);}}else closeSheet();}}}>
       {folderSheet && <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="folder-title">
         <div className="sheet-handle"></div>
-        <div className="sheet-head"><div><p className="eyebrow">{folderDraft?.id != null ? "RENAME FOLDER" : "ADD FOLDER"}</p><h2 id="folder-title">New Folder</h2></div><button className="close" onClick={() => { setFolderSheet(false); setFolderDraft(null); if (editing && !sheet) setSheet(true); }}>×</button></div>
+        <div className="sheet-head"><div><p className="eyebrow">{folderDraft?.id != null ? "RENAME FOLDER" : "ADD FOLDER"}</p><h2 id="folder-title">New Folder</h2></div><button className="close" onClick={() => { setFolderSheet(false); setFolderDraft(null); if (folderReturnTo === "link-form") { setFolderReturnTo(null); setSheet(true); } }}>×</button></div>
         <p className="sheet-copy">Create folders to group and organize your saved links.</p>
         <form onSubmit={submitFolder}>
           <label className="field"><span>Folder Name</span>
